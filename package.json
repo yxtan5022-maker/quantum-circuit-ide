@@ -1,0 +1,51 @@
+{
+  "name": "quantum-circuit-ide",
+  "displayName": "Quantum Circuit IDE",
+  "description": "图形化量子线路编辑器 - 拖拽生成Qiskit代码",
+  "version": "0.1.0",
+  "publisher": "quantum-dev",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Other", "Programming Languages"],
+  "keywords": ["quantum", "qiskit", "circuit", "visualization", "quantum-computing"],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "icon": "assets/icon.png",
+  "contributes": {
+    "commands": [
+      {
+        "command": "quantum-circuit.openEditor",
+        "title": "Quantum Circuit: Open Editor",
+        "icon": "$(circuit-board)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "quantum-circuit.openEditor",
+        "key": "ctrl+shift+q",
+        "mac": "cmd+shift+q",
+        "when": "editorTextFocus"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "quantum-circuit.openEditor",
+          "group": "quantum"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.3.0"
+  }
+}

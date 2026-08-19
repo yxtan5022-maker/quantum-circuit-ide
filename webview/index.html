@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum Circuit Editor</title>
+    <style>
+        :root {
+            --bg-primary: #1e1e1e;
+            --bg-secondary: #252526;
+            --bg-tertiary: #2d2d2d;
+            --border-color: #404040;
+            --text-primary: #cccccc;
+            --text-secondary: #999999;
+            --accent-blue: #569cd6;
+            --accent-green: #4ec9b0;
+            --accent-purple: #c586c0;
+            --accent-yellow: #dcdcaa;
+            --accent-red: #f44747;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 10px 16px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header h1 {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .btn {
+            padding: 5px 10px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 500;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-primary { background: #0e639c; color: #fff; }
+        .btn-primary:hover { background: #1177bb; }
+        .btn-success { background: #2ea043; color: #fff; }
+        .btn-success:hover { background: #3fb950; }
+        .btn-secondary { background: #3c3c3c; color: #ccc; }
+        .btn-secondary:hover { background: #454545; }
+        .btn-danger { background: #c24038; color: #fff; }
+        .btn-danger:hover { background: #d32f2f; }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .gate-palette {
+            width: 180px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            padding: 12px;
+            overflow-y: auto;
+        }
+
+        .gate-group { margin-bottom: 16px; }
+
+        .gate-group h3 {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .gate-item {
+            display: flex;
+            align-items: center;
+            padding: 6px 8px;
+            margin-bottom: 2px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: background 0.15s;
+            user-select: none;
+        }
+
+        .gate-item:hover { background: var(--bg-tertiary); }
+        .gate-item.selected { background: rgba(86, 156, 214, 0.2); }
+
+        .gate-icon {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid;
+            border-radius: 3px;
+            font-weight: bold;
+            font-size: 11px;
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+
+        .gate-icon.single { border-color: var(--accent-blue); color: var(--accent-blue); }
+        .gate-icon.multi { border-color: var(--accent-green); color: var(--accent-green); }
+        .gate-icon.measure { border-color: var(--accent-yellow); color: var(--accent-yellow); }
+
+        .gate-label { font-size: 11px; }
+        .gate-desc { font-size: 9px; color: var(--text-secondary); }
+
+        .circuit-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            padding: 8px 12px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .toolbar label {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .toolbar input {
+            width: 50px;
+            padding: 3px 6px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 3px;
+            font-size: 11px;
+        }
+
+        .toolbar .separator {
+            width: 1px;
+            height: 16px;
+            background: var(--border-color);
+        }
+
+        .circuit-canvas {
+            flex: 1;
+            overflow: auto;
+            padding: 16px;
+            background: var(--bg-primary);
+        }
+
+        .circuit-grid {
+            display: inline-grid;
+            gap: 0;
+        }
+
+        .qubit-label {
+            width: 60px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            color: var(--accent-blue);
+        }
+
+        .col-header {
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            color: var(--text-secondary);
+        }
+
+        .grid-cell {
+            width: 48px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px dashed rgba(64, 64, 64, 0.4);
+            cursor: pointer;
+            transition: all 0.1s;
+            position: relative;
+        }
+
+        .grid-cell:hover {
+            background: rgba(86, 156, 214, 0.08);
+            border-color: rgba(86, 156, 214, 0.4);
+        }
+
+        .grid-cell.has-gate {
+            border: 2px solid;
+            border-radius: 4px;
+            background: var(--bg-primary);
+        }
+
+        .grid-cell.has-gate.single { border-color: var(--accent-blue); }
+        .grid-cell.has-gate.multi { border-color: var(--accent-green); }
+        .grid-cell.has-gate.measure { border-color: var(--accent-yellow); }
+
+        .grid-cell .gate-symbol {
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .grid-cell.has-gate.single .gate-symbol { color: var(--accent-blue); }
+        .grid-cell.has-gate.multi .gate-symbol { color: var(--accent-green); }
+        .grid-cell.has-gate.measure .gate-symbol { color: var(--accent-yellow); }
+
+        .output-area {
+            height: 180px;
+            background: var(--bg-primary);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .output-header {
+            padding: 6px 12px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .output-header h3 {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+        }
+
+        .code-output {
+            flex: 1;
+            padding: 12px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            white-space: pre;
+            overflow: auto;
+            color: var(--text-primary);
+        }
+
+        .status-bar {
+            padding: 4px 12px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            font-size: 10px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .keyboard-hint {
+            position: fixed;
+            bottom: 30px;
+            right: 16px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 10px;
+            color: var(--text-secondary);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .keyboard-hint.visible { opacity: 1; }
+
+        kbd {
+            padding: 1px 4px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 2px;
+            font-family: monospace;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>Quantum Circuit Editor</h1>
+        </div>
+        <div class="header-controls">
+            <button class="btn btn-secondary" onclick="clearCircuit()" title="Clear circuit">Clear</button>
+            <button class="btn btn-primary" onclick="generateCode()" title="Generate Qiskit code">Generate</button>
+            <button class="btn btn-success" onclick="insertCode()" title="Insert code to editor (Ctrl+Enter)">Insert</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="gate-palette">
+            <div class="gate-group">
+                <h3>Single Qubit</h3>
+                <div class="gate-item" data-gate="H" onclick="selectGate('H')">
+                    <div class="gate-icon single">H</div>
+                    <div><div class="gate-label">Hadamard</div><div class="gate-desc">Superposition</div></div>
+                </div>
+                <div class="gate-item" data-gate="X" onclick="selectGate('X')">
+                    <div class="gate-icon single">X</div>
+                    <div><div class="gate-label">Pauli-X</div><div class="gate-desc">NOT gate</div></div>
+                </div>
+                <div class="gate-item" data-gate="Y" onclick="selectGate('Y')">
+                    <div class="gate-icon single">Y</div>
+                    <div><div class="gate-label">Pauli-Y</div><div class="gate-desc">Y rotation</div></div>
+                </div>
+                <div class="gate-item" data-gate="Z" onclick="selectGate('Z')">
+                    <div class="gate-icon single">Z</div>
+                    <div><div class="gate-label">Pauli-Z</div><div class="gate-desc">Phase flip</div></div>
+                </div>
+                <div class="gate-item" data-gate="S" onclick="selectGate('S')">
+                    <div class="gate-icon single">S</div>
+                    <div><div class="gate-label">S Gate</div><div class="gate-desc">sqrt(Z)</div></div>
+                </div>
+                <div class="gate-item" data-gate="T" onclick="selectGate('T')">
+                    <div class="gate-icon single">T</div>
+                    <div><div class="gate-label">T Gate</div><div class="gate-desc">π/8 gate</div></div>
+                </div>
+                <div class="gate-item" data-gate="I" onclick="selectGate('I')">
+                    <div class="gate-icon single">I</div>
+                    <div><div class="gate-label">Identity</div><div class="gate-desc">No-op</div></div>
+                </div>
+            </div>
+
+            <div class="gate-group">
+                <h3>Multi-Qubit</h3>
+                <div class="gate-item" data-gate="CNOT" onclick="selectGate('CNOT')">
+                    <div class="gate-icon multi">CX</div>
+                    <div><div class="gate-label">CNOT</div><div class="gate-desc">Controlled-X</div></div>
+                </div>
+                <div class="gate-item" data-gate="CZ" onclick="selectGate('CZ')">
+                    <div class="gate-icon multi">CZ</div>
+                    <div><div class="gate-label">CZ Gate</div><div class="gate-desc">Controlled-Z</div></div>
+                </div>
+                <div class="gate-item" data-gate="SWAP" onclick="selectGate('SWAP')">
+                    <div class="gate-icon multi">SW</div>
+                    <div><div class="gate-label">SWAP</div><div class="gate-desc">Swap qubits</div></div>
+                </div>
+            </div>
+
+            <div class="gate-group">
+                <h3>Measurement</h3>
+                <div class="gate-item" data-gate="M" onclick="selectGate('M')">
+                    <div class="gate-icon measure">M</div>
+                    <div><div class="gate-label">Measure</div><div class="gate-desc">Measure all</div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="circuit-area">
+            <div class="toolbar">
+                <label>Qubits:</label>
+                <input type="number" id="qubitCount" value="3" min="1" max="20" onchange="rebuildCircuit()">
+                <div class="separator"></div>
+                <label>Depth:</label>
+                <input type="number" id="circuitDepth" value="10" min="1" max="50" onchange="rebuildCircuit()">
+                <div class="separator"></div>
+                <label style="color: var(--accent-blue);">Keyboard:</label>
+                <label>H X Y Z S T = select gate | Esc = deselect | Del = clear</label>
+            </div>
+
+            <div class="circuit-canvas" id="circuitCanvas">
+                <div class="circuit-grid" id="circuitGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="output-area">
+        <div class="output-header">
+            <h3>Generated Qiskit Code</h3>
+            <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary" onclick="copyCode()">Copy</button>
+                <button class="btn btn-primary" onclick="generateCode()">Refresh</button>
+            </div>
+        </div>
+        <div class="code-output" id="codeOutput"># Click gates on the circuit to build
+# Press "Generate" to see Qiskit code</div>
+    </div>
+
+    <div class="status-bar">
+        <span id="statusLeft">Ready</span>
+        <span id="statusRight">0 gates placed</span>
+    </div>
+
+    <div class="keyboard-hint" id="keyboardHint"></div>
+
+    <script>
+        const vscode = acquireVsCodeApi();
+
+        let numQubits = 3;
+        let circuitDepth = 10;
+        let selectedGate = null;
+        let circuit = {};
+        let gateCount = 0;
+
+        function showHint(text) {
+            const hint = document.getElementById('keyboardHint');
+            hint.textContent = text;
+            hint.classList.add('visible');
+            setTimeout(() => hint.classList.remove('visible'), 2000);
+        }
+
+        function selectGate(gate) {
+            document.querySelectorAll('.gate-item').forEach(el => el.classList.remove('selected'));
+            if (selectedGate === gate) {
+                selectedGate = null;
+                document.getElementById('statusLeft').textContent = 'No gate selected';
+                return;
+            }
+            selectedGate = gate;
+            document.querySelector(`.gate-item[data-gate="${gate}"]`).classList.add('selected');
+            document.getElementById('statusLeft').textContent = `Selected: ${gate}`;
+        }
+
+        function rebuildCircuit() {
+            numQubits = Math.max(1, Math.min(20, parseInt(document.getElementById('qubitCount').value) || 3));
+            circuitDepth = Math.max(1, Math.min(50, parseInt(document.getElementById('circuitDepth').value) || 10));
+            circuit = {};
+            gateCount = 0;
+            renderCircuit();
+            generateCode();
+            updateStatus();
+        }
+
+        function renderCircuit() {
+            const grid = document.getElementById('circuitGrid');
+            grid.innerHTML = '';
+            grid.style.gridTemplateColumns = `60px repeat(${circuitDepth}, 48px)`;
+
+            const corner = document.createElement('div');
+            grid.appendChild(corner);
+
+            for (let d = 0; d < circuitDepth; d++) {
+                const h = document.createElement('div');
+                h.className = 'col-header';
+                h.textContent = d;
+                grid.appendChild(h);
+            }
+
+            for (let q = 0; q < numQubits; q++) {
+                const label = document.createElement('div');
+                label.className = 'qubit-label';
+                label.textContent = `q[${q}]`;
+                grid.appendChild(label);
+
+                for (let d = 0; d < circuitDepth; d++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    cell.dataset.qubit = q;
+                    cell.dataset.depth = d;
+
+                    const key = `${q}_${d}`;
+                    if (circuit[key]) {
+                        const g = circuit[key];
+                        cell.classList.add('has-gate', g.type);
+                        const sym = document.createElement('span');
+                        sym.className = 'gate-symbol';
+                        sym.textContent = g.symbol;
+                        cell.appendChild(sym);
+                    }
+
+                    cell.addEventListener('click', () => placeGate(q, d));
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function placeGate(qubit, col) {
+            if (!selectedGate) return;
+            const key = `${qubit}_${col}`;
+
+            if (selectedGate === 'CNOT' || selectedGate === 'CZ') {
+                const target = qubit + 1 < numQubits ? qubit + 1 : qubit - 1;
+                if (target < 0) return;
+                circuit[key] = { type: 'multi', symbol: '●', gate: selectedGate };
+                circuit[`${target}_${col}`] = { type: 'multi', symbol: '⊕', gate: selectedGate };
+            } else if (selectedGate === 'SWAP') {
+                const target = qubit + 1 < numQubits ? qubit + 1 : qubit - 1;
+                if (target < 0) return;
+                circuit[key] = { type: 'multi', symbol: '×', gate: 'SWAP' };
+                circuit[`${target}_${col}`] = { type: 'multi', symbol: '×', gate: 'SWAP' };
+            } else {
+                const type = selectedGate === 'M' ? 'measure' : 'single';
+                circuit[key] = { type, symbol: selectedGate, gate: selectedGate };
+            }
+
+            gateCount++;
+            renderCircuit();
+            generateCode();
+            updateStatus();
+        }
+
+        function clearCircuit() {
+            circuit = {};
+            gateCount = 0;
+            renderCircuit();
+            generateCode();
+            updateStatus();
+            document.getElementById('statusLeft').textContent = 'Circuit cleared';
+        }
+
+        function generateCode() {
+            const lines = [
+                '# Generated by Quantum Circuit IDE',
+                'from qiskit import QuantumCircuit',
+                '',
+                `qc = QuantumCircuit(${numQubits})`,
+                ''
+            ];
+
+            const colGates = {};
+            for (const [key, g] of Object.entries(circuit)) {
+                const [q, c] = key.split('_').map(Number);
+                if (!colGates[c]) colGates[c] = [];
+                colGates[c].push({ qubit: q, gate: g });
+            }
+
+            for (let c = 0; c < circuitDepth; c++) {
+                if (!colGates[c]) continue;
+                const gates = colGates[c];
+                const processed = new Set();
+
+                for (const { qubit, gate } of gates) {
+                    if (processed.has(qubit)) continue;
+
+                    if (gate.gate === 'CNOT') {
+                        const other = gates.find(g => g.gate === 'CNOT' && g.qubit !== qubit && !processed.has(g.qubit));
+                        if (other) {
+                            lines.push(`qc.cx(${Math.min(qubit, other.qubit)}, ${Math.max(qubit, other.qubit)})`);
+                            processed.add(qubit);
+                            processed.add(other.qubit);
+                        }
+                    } else if (gate.gate === 'CZ') {
+                        const other = gates.find(g => g.gate === 'CZ' && g.qubit !== qubit && !processed.has(g.qubit));
+                        if (other) {
+                            lines.push(`qc.cz(${Math.min(qubit, other.qubit)}, ${Math.max(qubit, other.qubit)})`);
+                            processed.add(qubit);
+                            processed.add(other.qubit);
+                        }
+                    } else if (gate.gate === 'SWAP') {
+                        const other = gates.find(g => g.gate === 'SWAP' && g.qubit !== qubit && !processed.has(g.qubit));
+                        if (other) {
+                            lines.push(`qc.swap(${Math.min(qubit, other.qubit)}, ${Math.max(qubit, other.qubit)})`);
+                            processed.add(qubit);
+                            processed.add(other.qubit);
+                        }
+                    } else if (gate.gate === 'M') {
+                        lines.push('qc.measure_all()');
+                        processed.add(qubit);
+                    } else {
+                        lines.push(`qc.${gate.gate.toLowerCase()}(${qubit})`);
+                        processed.add(qubit);
+                    }
+                }
+            }
+
+            lines.push('', 'print(qc)');
+
+            const code = lines.join('\n');
+            document.getElementById('codeOutput').textContent = code;
+            return code;
+        }
+
+        function copyCode() {
+            const code = document.getElementById('codeOutput').textContent;
+            navigator.clipboard.writeText(code);
+            showHint('Code copied!');
+        }
+
+        function insertCode() {
+            const code = generateCode();
+            vscode.postMessage({ command: 'insertCode', code });
+        }
+
+        function updateStatus() {
+            document.getElementById('statusRight').textContent = `${gateCount} gate${gateCount !== 1 ? 's' : ''} placed | ${numQubits} qubits | depth ${circuitDepth}`;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT') return;
+
+            const gateMap = { 'h': 'H', 'x': 'X', 'y': 'Y', 'z': 'Z', 's': 'S', 't': 'T', 'i': 'I' };
+            const key = e.key.toLowerCase();
+
+            if (gateMap[key]) {
+                e.preventDefault();
+                selectGate(gateMap[key]);
+                showHint(`Gate: ${gateMap[key]} — click a cell to place`);
+            } else if (e.key === 'escape') {
+                selectedGate = null;
+                document.querySelectorAll('.gate-item').forEach(el => el.classList.remove('selected'));
+                document.getElementById('statusLeft').textContent = 'No gate selected';
+            } else if (e.key === 'enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                insertCode();
+            } else if (key === 'delete' || key === 'backspace') {
+                if (Object.keys(circuit).length > 0) {
+                    // Remove last placed gate
+                    const lastKey = Object.keys(circuit).pop();
+                    delete circuit[lastKey];
+                    gateCount = Math.max(0, gateCount - 1);
+                    renderCircuit();
+                    generateCode();
+                    updateStatus();
+                }
+            }
+        });
+
+        renderCircuit();
+        generateCode();
+        updateStatus();
+    </script>
+</body>
+</html>
