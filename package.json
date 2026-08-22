@@ -11,7 +11,6 @@
   "keywords": ["quantum", "qiskit", "circuit", "visualization", "quantum-computing"],
   "activationEvents": [],
   "main": "./out/extension.js",
-  "icon": "assets/icon.png",
   "contributes": {
     "commands": [
       {
@@ -40,8 +39,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
-    "lint": "eslint src --ext ts"
+    "watch": "tsc -watch -p ./"
   },
   "devDependencies": {
     "@types/vscode": "^1.80.0",

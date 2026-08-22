@@ -399,7 +399,7 @@
                 <input type="number" id="circuitDepth" value="10" min="1" max="50" onchange="rebuildCircuit()">
                 <div class="separator"></div>
                 <label style="color: var(--accent-blue);">Keyboard:</label>
-                <label>H X Y Z S T = select gate | Esc = deselect | Del = clear</label>
+                <label>H X Y Z S T = select gate | Esc = deselect | Del = undo last</label>
             </div>
 
             <div class="circuit-canvas" id="circuitCanvas">
@@ -435,6 +435,7 @@
         let selectedGate = null;
         let circuit = {};
         let gateCount = 0;
+        let placedKeysStack = [];
 
         function showHint(text) {
             const hint = document.getElementById('keyboardHint');
@@ -460,6 +461,7 @@
             circuitDepth = Math.max(1, Math.min(50, parseInt(document.getElementById('circuitDepth').value) || 10));
             circuit = {};
             gateCount = 0;
+            placedKeysStack = [];
             renderCircuit();
             generateCode();
             updateStatus();
@@ -511,21 +513,35 @@
         function placeGate(qubit, col) {
             if (!selectedGate) return;
             const key = `${qubit}_${col}`;
+            let keys;
 
             if (selectedGate === 'CNOT' || selectedGate === 'CZ') {
                 const target = qubit + 1 < numQubits ? qubit + 1 : qubit - 1;
                 if (target < 0) return;
                 circuit[key] = { type: 'multi', symbol: '●', gate: selectedGate };
                 circuit[`${target}_${col}`] = { type: 'multi', symbol: '⊕', gate: selectedGate };
+                keys = [key, `${target}_${col}`];
             } else if (selectedGate === 'SWAP') {
                 const target = qubit + 1 < numQubits ? qubit + 1 : qubit - 1;
                 if (target < 0) return;
                 circuit[key] = { type: 'multi', symbol: '×', gate: 'SWAP' };
                 circuit[`${target}_${col}`] = { type: 'multi', symbol: '×', gate: 'SWAP' };
+                keys = [key, `${target}_${col}`];
             } else {
                 const type = selectedGate === 'M' ? 'measure' : 'single';
                 circuit[key] = { type, symbol: selectedGate, gate: selectedGate };
+                keys = [key];
             }
+
+            placedKeysStack = placedKeysStack.filter(group => {
+                if (group.some(k => keys.includes(k))) {
+                    group.forEach(k => { if (!keys.includes(k)) delete circuit[k]; });
+                    gateCount = Math.max(0, gateCount - 1);
+                    return false;
+                }
+                return true;
+            });
+            placedKeysStack.push(keys);
 
             gateCount++;
             renderCircuit();
@@ -536,6 +552,7 @@
         function clearCircuit() {
             circuit = {};
             gateCount = 0;
+            placedKeysStack = [];
             renderCircuit();
             generateCode();
             updateStatus();
@@ -550,6 +567,8 @@
                 `qc = QuantumCircuit(${numQubits})`,
                 ''
             ];
+
+            let measureEmitted = false;
 
             const colGates = {};
             for (const [key, g] of Object.entries(circuit)) {
@@ -567,28 +586,31 @@
                     if (processed.has(qubit)) continue;
 
                     if (gate.gate === 'CNOT') {
-                        const other = gates.find(g => g.gate === 'CNOT' && g.qubit !== qubit && !processed.has(g.qubit));
+                        const other = gates.find(g => g.gate.gate === 'CNOT' && g.qubit !== qubit && !processed.has(g.qubit));
                         if (other) {
                             lines.push(`qc.cx(${Math.min(qubit, other.qubit)}, ${Math.max(qubit, other.qubit)})`);
                             processed.add(qubit);
                             processed.add(other.qubit);
                         }
                     } else if (gate.gate === 'CZ') {
-                        const other = gates.find(g => g.gate === 'CZ' && g.qubit !== qubit && !processed.has(g.qubit));
+                        const other = gates.find(g => g.gate.gate === 'CZ' && g.qubit !== qubit && !processed.has(g.qubit));
                         if (other) {
                             lines.push(`qc.cz(${Math.min(qubit, other.qubit)}, ${Math.max(qubit, other.qubit)})`);
                             processed.add(qubit);
                             processed.add(other.qubit);
                         }
                     } else if (gate.gate === 'SWAP') {
-                        const other = gates.find(g => g.gate === 'SWAP' && g.qubit !== qubit && !processed.has(g.qubit));
+                        const other = gates.find(g => g.gate.gate === 'SWAP' && g.qubit !== qubit && !processed.has(g.qubit));
                         if (other) {
                             lines.push(`qc.swap(${Math.min(qubit, other.qubit)}, ${Math.max(qubit, other.qubit)})`);
                             processed.add(qubit);
                             processed.add(other.qubit);
                         }
                     } else if (gate.gate === 'M') {
-                        lines.push('qc.measure_all()');
+                        if (!measureEmitted) {
+                            lines.push('qc.measure_all()');
+                            measureEmitted = true;
+                        }
                         processed.add(qubit);
                     } else {
                         lines.push(`qc.${gate.gate.toLowerCase()}(${qubit})`);
@@ -637,10 +659,9 @@
                 e.preventDefault();
                 insertCode();
             } else if (key === 'delete' || key === 'backspace') {
-                if (Object.keys(circuit).length > 0) {
-                    // Remove last placed gate
-                    const lastKey = Object.keys(circuit).pop();
-                    delete circuit[lastKey];
+                const group = placedKeysStack.pop();
+                if (group) {
+                    group.forEach(k => delete circuit[k]);
                     gateCount = Math.max(0, gateCount - 1);
                     renderCircuit();
                     generateCode();
